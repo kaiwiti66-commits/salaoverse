@@ -1,0 +1,60 @@
+name: update-air
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  air:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch Air4Thai and write air.json
+        run: |
+          curl -sS -m 60 --retry 3 -A "Mozilla/5.0" "http://air4thai.pcd.go.th/services/getNewAQI_JSON.php" -o raw.json || curl -sSk -m 60 -A "Mozilla/5.0" "https://air4thai.pcd.go.th/services/getNewAQI_JSON.php" -o raw.json || true
+          python3 - <<'PY'
+          import json, sys
+          try:
+              j = json.load(open("raw.json"))
+          except Exception as e:
+              print("cannot read raw.json:", e)
+              sys.exit(0)
+          st = j.get("stations", [])
+          print("stations in source:", len(st))
+          if st:
+              print("keys of first station:", list(st[0].keys()))
+          out = []
+          for s in st:
+              last = s.get("AQILast") or s.get("LastUpdate") or {}
+              q = last.get("PM25") or {}
+              v = q.get("value")
+              try:
+                  float(v)
+              except Exception:
+                  continue
+              out.append({
+                  "stationID": s.get("stationID"),
+                  "nameTH": s.get("nameTH"),
+                  "nameEN": s.get("nameEN"),
+                  "lat": s.get("lat"),
+                  "long": s.get("long"),
+                  "AQILast": {"date": last.get("date"), "time": last.get("time"), "PM25": {"value": v}},
+              })
+          if out:
+              json.dump({"stations": out}, open("air.json", "w"), ensure_ascii=False)
+              print("wrote air.json with", len(out), "stations")
+          else:
+              print("no usable stations, keeping old air.json")
+          PY
+          rm -f raw.json
+
+      - name: Commit if changed
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: update air.json
+          file_pattern: air.json
