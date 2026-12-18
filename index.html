@@ -629,7 +629,7 @@ else if(a=="ask2"){S.ask[v]=!S.ask[v];toast(S.ask[v]?"ส่งคำขอไ�
 else if(a=="vote")S.vote=S.vote==+v?null:+v;else if(a=="alert")toast("เปิดการแจ้งเตือนแล้ว");
 else if(a=="rd"){R.d=+v;R.slot=null;R.room=null}else if(a=="rlib"){R.lib=+v;R.slot=null;R.room=null}
 else if(a=="rslot"){R.slot=+v;R.room=null}else if(a=="rpick"){R.room=+v;R.ids=[]}
-else if(a=="rbook"){const n=RMS[R.room][1]-1,ids=Array.from({length:n},(_,i)=>R.ids[i]||"");
+else if(a=="rbook"){const n=RMS[R.room][1]-1,ids=Array.from({length:n},(_,i)=>R.ids[i]||""
 if(ids.some(x=>!/^\d{8}$/.test(x))||new Set([...ids,SID]).size<n+1){toast("กรอกรหัสนิสิต 8 หลักให้ครบและไม่ซ้ำกัน");return}
 S.bk.push({lib:R.lib,d:R.d,slot:R.slot,room:R.room,owner:SID,m:[SID,...ids],in:false,db:1});dbRoomBook(R.lib,R.room,R.d,R.slot,[SID,...ids]);S.rm={d:0,lib:0,slot:null,room:null,ids:[]};toast("จองแล้ว ส่งรายการให้ผู้ใช้ห้องทุกคน")}
 else if(a=="checkin"){const k=S.bk[+v];k.in=true;k.code=String(Math.floor(100000+Math.random()*900000));toast("เช็กอินสำเร็จ")}
