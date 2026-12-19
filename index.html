@@ -576,9 +576,24 @@ const SYS="คุณคือน้องเสลา ผู้ช่วย AI �
 let SM=null;
 const AI_ENDPOINT=""; /* ใส่ URL ของ proxy ฝั่งเซิร์ฟเวอร์ของคุณเพื่อเปิดน้องเสลา AI (ดู README) */
 const FAQ=[[/ห้องกลุ่ม|ห้องประชุม/,"กดเมนู “ห้องกลุ่ม” เลือกวันที่ ห้องสมุด เวลา และห้องที่ว่าง แล้วกรอกรหัสนิสิตผู้ใช้ห้องให้ครบ"],[/ที่นั่ง/,"กดเมนู “จองที่นั่ง” เลือกชั้นและที่นั่งว่าง แล้วกดยืนยัน"],[/เช็กชื่อ/,"กดเมนู “เช็กชื่อ” จะเห็นวิชาตามตารางของวันนี้ กดเช็กชื่อแล้วข้อมูลจะไปที่อาจารย์"],[/ตาราง|สอบ/,"กดเมนู “ตารางเรียน” ดูตารางรายวันและตารางสอบพร้อมนับถอยหลังได้เลย"],[/คำร้อง/,"กดเมนู “คำร้อง” เลือกขอเปลี่ยนแปลงรายวิชา กรอกรหัสและชื่อวิชา ระบบสร้างเอกสาร PDF ให้"],[/รถ/,"กดเมนู “ติดตามการเดินรถไฟฟ้า” เลือกสายสีเหลืองหรือสีแดง ดูตำแหน่งรถและตั้งแจ้งเตือนได้"],[/ปัญหา|แจ้ง/,"กดเมนู “แจ้งปัญหา” เลือกประเภท แนบรายละเอียด และปักหมุดตำแหน่งได้"]];
+const DFN=["อาทิตย์","จันทร์","อังคาร","พุธ","พฤหัสบดี","ศุกร์","เสาร์"];
+function aiCtx(){try{const n=new Date(),L=[];
+L.push("ผู้ใช้: "+NAME+" รหัสนิสิต "+SID+" "+FAC+" "+MAJ+" (ปีการศึกษา 2569)");
+L.push("วันนี้: "+n.toLocaleDateString("th-TH",{weekday:"long",day:"numeric",month:"long",year:"numeric"})+" เวลา "+n.toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"}));
+L.push("ตารางเรียนประจำสัปดาห์ (ข้อมูลจริงของผู้ใช้ในแอป):");
+for(const d of [1,2,3,4,5]){const a=TT[d]||[];L.push(" วัน"+DFN[d]+": "+(a.length?a.map(c=>c[1]+" "+c[0]+" ห้อง "+c[2]).join(" | "):"ไม่มีเรียน"))}
+L.push("เสาร์-อาทิตย์: ไม่มีเรียน");
+L.push("ลงทะเบียน "+RGC.length+" วิชา รวม "+RGU+" หน่วยกิต");
+const g=gpax(),tp=S.tp||{ict:1,cept:0};
+L.push("เกรดเฉลี่ยสะสม GPAX "+g[0]+" จาก "+g[1]+" หน่วยกิต (ข้อมูลตัวอย่างเพื่อสาธิต); ผลสอบ ICT: "+(tp.ict?"ผ่าน":"ไม่ผ่าน")+", CEPT: "+(tp.cept?"ผ่าน":"ไม่ผ่าน (สมัครสอบได้ที่ https://www.diald.nu.ac.th/nulc/th/testing/register.php)"));
+L.push("ตารางสอบ (ตัวอย่าง): "+RGC.map(c=>{const e=RGE[c.c];return e?c.n+" กลางภาค "+e[0][0]+" "+e[0][1]+" ห้อง "+e[0][2]+", ปลายภาค "+e[1][0]+" "+e[1][1]:""}).filter(Boolean).join(" | "));
+L.push("ค่าเทอม 1/2569 (ตัวอย่าง): "+RGF(RGU).reduce((a,x)=>a+x[1],0)+" บาท");
+L.push("ที่นั่งห้องสมุด: "+(S.booked&&S.seat!=null?"จองชั้น "+S.floor+" ที่นั่ง "+(S.seat+1)+(S.sb?" ถึง "+hm(S.sb.until)+" น. "+(S.sb.ci?"(เช็กอินแล้ว)":"(ยังไม่เช็กอิน)"):""):"ยังไม่ได้จอง"));
+L.push("ห้องกลุ่ม: "+(S.bk&&S.bk.length?S.bk.map(b=>LIBS[b.lib]+" ห้อง "+RML(b.lib)[b.room][0]+" "+dl(b.d)+" "+tm(b)).join(" | "):"ยังไม่มีการจอง"));
+return L.join("\n").slice(0,3800)}catch(e){return ""}}
 async function aiAsk(q){const m=S.chat[S.chat.length-1],set=t=>{m[1]=esc(t).replace(/\n/g,"<br>");if(S.tab=="ai"&&!S.scr)draw()};
-try{const hs=S.chat.slice(-9,-2).map(x=>[x[0],x[1].replace(/<br>/g,"\n")]);const ac=new AbortController(),to=setTimeout(()=>ac.abort(),30000);const r=await fetch((window.AIAPI||"")+"/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({q,hist:hs,en:!!EN}),signal:ac.signal});clearTimeout(to);if(!r.ok){let d="";try{d=JSON.stringify(await r.json())}catch(e2){}throw "HTTP "+r.status+" "+d.slice(0,160)}const j=await r.json();if(!j.text)throw "empty reply";set(j.text)}
-catch(e){const f=FAQ.find(x=>x[0].test(q));set((f?f[1]:"ตอนนี้น้องเสลาตอบได้เฉพาะเรื่องบริการในแอป ลองถามเรื่องจองที่นั่ง ห้องกลุ่ม เช็กชื่อ ตารางเรียน คำร้อง หรือติดตามการเดินรถไฟฟ้านะ")+"\n\n[debug v47: "+String(e&&e.message||e).slice(0,200)+"]")}
+try{const hs=S.chat.slice(-9,-2).map(x=>[x[0],x[1].replace(/<br>/g,"\n")]);const ac=new AbortController(),to=setTimeout(()=>ac.abort(),30000);const r=await fetch((window.AIAPI||"")+"/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({q,hist:hs,en:!!EN,ctx:aiCtx()}),signal:ac.signal});clearTimeout(to);if(!r.ok){let d="";try{d=JSON.stringify(await r.json())}catch(e2){}throw "HTTP "+r.status+" "+d.slice(0,160)}const j=await r.json();if(!j.text)throw "empty reply";set(j.text)}
+catch(e){const f=FAQ.find(x=>x[0].test(q));set((f?f[1]:"ตอนนี้น้องเสลาตอบได้เฉพาะเรื่องบริการในแอป ลองถามเรื่องจองที่นั่ง ห้องกลุ่ม เช็กชื่อ ตารางเรียน คำร้อง หรือติดตามการเดินรถไฟฟ้านะ"))}
 S.busy=false;draw()}
 async function mkpdf(){try{const cv=await html2canvas($("#doc"),{scale:2,backgroundColor:"#ffffff"}),w=210,h=Math.max(cv.height*w/cv.width,60),pd=new window.jspdf.jsPDF({unit:"mm",format:[w,h]});
 pd.addImage(cv.toDataURL("image/jpeg",.92),"JPEG",0,0,w,h);
