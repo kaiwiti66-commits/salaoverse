@@ -11,8 +11,22 @@ function cors(res) {
 module.exports = async (req, res) => {
   cors(res);
   if (req.method === "OPTIONS") return res.status(204).end();
-  if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
   const key = process.env.GEMINI_API_KEY;
+  if (req.method === "GET") {
+    // หน้าตรวจสอบ: เปิด /api/chat ในเบราว์เซอร์เพื่อดูว่าเชื่อม Gemini ได้ไหม (ไม่เผยคีย์)
+    const model = process.env.GEMINI_MODEL || "gemini-3.5-flash";
+    if (!key) return res.status(200).json({ ok: false, problem: "ยังไม่มี GEMINI_API_KEY (ใส่แล้วหรือยัง Redeploy หรือยัง)" });
+    try {
+      const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
+        method: "POST", headers: { "x-goog-api-key": key, "content-type": "application/json" },
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "ตอบสั้น ๆ ว่า ok" }] }], generationConfig: { maxOutputTokens: 200 } })
+      });
+      const j = await r.json();
+      if (!r.ok) return res.status(200).json({ ok: false, model, status: r.status, detail: (j && j.error && j.error.message) || "" });
+      return res.status(200).json({ ok: true, model, reply: JSON.stringify(j.candidates && j.candidates[0] && j.candidates[0].content || j).slice(0, 200) });
+    } catch (e) { return res.status(200).json({ ok: false, problem: "เรียก Gemini ไม่ได้", detail: String(e).slice(0, 200) }); }
+  }
+  if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
   if (!key) return res.status(500).json({ error: "no key" });
   // จำกัดอัตราแบบคร่าว ๆ ต่อ IP (20 ข้อความ/นาที) กันคนยิงจนค่าใช้จ่ายบาน
   const ip = String(req.headers["x-forwarded-for"] || "").split(",")[0] || "x", now = Date.now();
@@ -42,6 +56,7 @@ module.exports = async (req, res) => {
       })
     });
     const j = await r.json();
+    if (!r.ok) { console.error("gemini", r.status, JSON.stringify(j).slice(0,300)); }
     if (!r.ok) return res.status(502).json({ error: "upstream", detail: (j && j.error && j.error.message) || r.status });
     const parts = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
     const text = parts.map(p => p.text || "").join("").trim();
