@@ -44,23 +44,29 @@ module.exports = async (req, res) => {
   }
   while (msgs.length && msgs[0].role !== "user") msgs.shift();
   if (msgs.length && msgs[msgs.length - 1].role === "user") msgs[msgs.length - 1].parts[0].text += "\n" + q; else msgs.push({ role: "user", parts: [{ text: q }] });
-  try {
-    const model = process.env.GEMINI_MODEL || "gemini-3.5-flash";
-    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
-      method: "POST",
-      headers: { "x-goog-api-key": key, "content-type": "application/json" },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SYS + (b && b.en ? " Answer in English." : "") }] },
-        contents: msgs,
-        generationConfig: { maxOutputTokens: 1500, temperature: 0.7 }
-      })
-    });
-    const j = await r.json();
-    if (!r.ok) { console.error("gemini", r.status, JSON.stringify(j).slice(0,300)); }
-    if (!r.ok) return res.status(502).json({ error: "upstream", detail: (j && j.error && j.error.message) || r.status });
-    const parts = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
-    const text = parts.map(p => p.text || "").join("").trim();
-    if (!text) return res.status(502).json({ error: "empty" });
-    return res.status(200).json({ text });
-  } catch (e) { return res.status(500).json({ error: "fail" }); }
+  // ลองหลายรุ่นตามลำดับ รุ่นละไม่เกิน 9 วินาที (กันรุ่นที่ไม่ว่างหรือช้า)
+  const list = [process.env.GEMINI_MODEL || "gemini-flash-lite-latest", "gemini-flash-lite-latest", "gemini-flash-latest", "gemini-2.5-flash"].filter((m, k, a) => a.indexOf(m) === k);
+  let last = "";
+  for (const model of list) {
+    const ac = new AbortController(), to = setTimeout(() => ac.abort(), 9000);
+    try {
+      const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
+        method: "POST", signal: ac.signal,
+        headers: { "x-goog-api-key": key, "content-type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: SYS + (b && b.en ? " Answer in English." : "") }] },
+          contents: msgs,
+          generationConfig: { maxOutputTokens: 1200, temperature: 0.7 }
+        })
+      });
+      const j = await r.json();
+      if (!r.ok) { last = model + " " + r.status + " " + ((j && j.error && j.error.message) || ""); console.error("gemini", last); continue; }
+      const parts = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
+      const text = parts.map(p => p.text || "").join("").trim();
+      if (!text) { last = model + " empty"; continue; }
+      return res.status(200).json({ text, model });
+    } catch (e) { last = model + " " + String(e).slice(0, 80); console.error("gemini", last); }
+    finally { clearTimeout(to); }
+  }
+  return res.status(502).json({ error: "upstream", detail: last });
 };
