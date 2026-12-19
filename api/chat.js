@@ -44,6 +44,7 @@ module.exports = async (req, res) => {
   }
   while (msgs.length && msgs[0].role !== "user") msgs.shift();
   if (msgs.length && msgs[msgs.length - 1].role === "user") msgs[msgs.length - 1].parts[0].text += "\n" + q; else msgs.push({ role: "user", parts: [{ text: q }] });
+  const ctx = String((b && b.ctx) || "").slice(0, 4000);
   // ลองหลายรุ่นตามลำดับ รุ่นละไม่เกิน 9 วินาที (กันรุ่นที่ไม่ว่างหรือช้า)
   const list = [process.env.GEMINI_MODEL || "gemini-flash-lite-latest", "gemini-flash-lite-latest", "gemini-flash-latest", "gemini-2.5-flash"].filter((m, k, a) => a.indexOf(m) === k);
   let last = "";
@@ -54,7 +55,7 @@ module.exports = async (req, res) => {
         method: "POST", signal: ac.signal,
         headers: { "x-goog-api-key": key, "content-type": "application/json" },
         body: JSON.stringify({
-          systemInstruction: { parts: [{ text: SYS + (b && b.en ? " Answer in English." : "") }] },
+          systemInstruction: { parts: [{ text: SYS + (b && b.en ? " Answer in English." : "") + (ctx ? "\n\nข้อมูลของผู้ใช้ในแอป (ใช้ตอบคำถามเกี่ยวกับตารางเรียน ตารางสอบ เกรด ผลสอบ การจอง ได้โดยตรง ไม่ต้องบอกว่าไม่มีข้อมูลถ้ามีในรายการนี้ ส่วนข้อมูลที่ระบุว่าเป็นตัวอย่างให้บอกผู้ใช้ว่าเป็นข้อมูลตัวอย่างเพื่อสาธิต):\n" + ctx : "") }] },
           contents: msgs,
           generationConfig: { maxOutputTokens: 1200, temperature: 0.7 }
         })
